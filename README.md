@@ -27,3 +27,7 @@ Supported: png, gif, jpg, jpeg, webp, avif, apng, svg, bmp, mp4, webm, mov, m4v,
 All in `config.js`: display time, max video length, volume, size, center/random position, queue size, global and per-user cooldowns, and a `debug` log box.
 
 To restrict who can use the command, edit `canUse(user)` in `overlay.html`.
+
+## Credits
+
+Inspired by Stinky's [showemote-overlay](https://github.com/EwYouStinky/showemote-overlay) ([@EwYouStinky](https://github.com/EwYouStinky)). This version swaps online emotes for your own local files and folders.
