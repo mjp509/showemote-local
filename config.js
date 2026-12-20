@@ -20,7 +20,7 @@ var SETTINGS = {
   maxWidth: "60vw",           // largest size an image/video may be
   maxHeight: "60vh",
 
-  maxOnScreen: 1,             // how many can show at once (rest wait in a queue)
+  maxOnScreen: 5,             // how many can show at once (rest wait in a queue)
   maxQueue: 10,               // extra requests beyond this are dropped
 
   globalCooldown: 0,          // ms between any two !show uses
