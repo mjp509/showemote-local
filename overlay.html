@@ -203,6 +203,7 @@
     const isBroadcaster = badges.includes("broadcaster");
     return {
       text: m[2],
+      replying: !!tags["reply-parent-msg-id"],
       user: {
         login: m[1],
         displayName: tags["display-name"] || m[1],
@@ -215,8 +216,12 @@
     };
   }
 
-  function handle({ text, user }) {
+  function handle({ text, user, replying }) {
     if (text.startsWith("\u0001")) return;            // /me actions
+    // Chatterino/7TV add invisible characters to repeated messages; remove them.
+    text = text.replace(/[\u{E0000}\u034F\u180E\u200B-\u200F\u2060\uFEFF]/gu, " ");
+    // Replies arrive as "@name !show cat"; drop the leading @name.
+    if (replying) text = text.trim().replace(/^@\S+\s+/, "");
     const [cmd, ...args] = text.trim().split(/\s+/);
     const c = cmd.toLowerCase();
     let path;
