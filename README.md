@@ -4,7 +4,7 @@ A Twitch chat overlay for OBS: viewers type `!show <name>` and an image, GIF, vi
 
 No web server, no .exe, no accounts — just files. The only network connection is an anonymous, read-only connection to Twitch chat.
 
-![A viewer types !show smile and the image pops up on stream](screenshot.png)
+![Viewers type !show smile and !cats, and both pop up on stream](screenshot.png)
 
 ## Setup
 
