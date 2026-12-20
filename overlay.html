@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ShowEmote Local</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  #stage { position: fixed; inset: 0; pointer-events: none; }
+  .item {
+    position: absolute; left: 50%; top: 50%;
+    max-width: var(--max-w, 60vw); max-height: var(--max-h, 60vh);
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 6px 18px rgba(0,0,0,.45));
+  }
+  .in  { animation: pop-in .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .out { animation: pop-out .35s ease-in both; }
+  @keyframes pop-in  { from { transform: translate(-50%,-50%) scale(0); opacity: 0; }
+                       to   { transform: translate(-50%,-50%) scale(1); opacity: 1; } }
+  @keyframes pop-out { from { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+                       to   { transform: translate(-50%,-50%) scale(0); opacity: 0; } }
+  #log {
+    position: fixed; left: 8px; bottom: 8px; max-width: 60vw; max-height: 40vh; overflow: hidden;
+    font: 13px/1.35 Consolas, monospace; color: #fff; background: rgba(0,0,0,.65);
+    padding: 6px 8px; border-radius: 6px; display: none; white-space: pre-wrap;
+  }
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="log"></div>
+<script>
+(() => {
+  // ---------- settings ----------
+  const DEFAULTS = {
+    channel: "", command: "!show", duration: 5000, maxVideoDuration: 30000, volume: 0.5,
+    position: "center", maxWidth: "60vw", maxHeight: "60vh", maxOnScreen: 1, maxQueue: 10,
+    globalCooldown: 0, userCooldown: 10000, modsBypassCooldown: true,
+    randomWhenEmpty: true, refreshListEvery: 10000, debug: false,
+  };
+  const C = Object.assign({}, DEFAULTS, window.SHOWEMOTE_CONFIG || {});
+  // Optional overrides in the URL, e.g. overlay.html?channel=foo&debug=1
+  for (const [k, v] of new URLSearchParams(location.search)) {
+    if (!(k in DEFAULTS)) continue;
+    const t = typeof DEFAULTS[k];
+    C[k] = t === "number" ? Number(v) : t === "boolean" ? (v === "1" || v === "true") : v;
+  }
+  document.documentElement.style.setProperty("--max-w", C.maxWidth);
+  document.documentElement.style.setProperty("--max-h", C.maxHeight);
+
+  const logEl = document.getElementById("log");
+  if (C.debug) logEl.style.display = "block";
+  const log = (...a) => {
+    console.log("[ShowEmote]", ...a);
+    if (!C.debug) return;
+    logEl.textContent = (a.join(" ") + "\n" + logEl.textContent).split("\n").slice(0, 15).join("\n");
+  };
+
+  // ---------- media index ----------
+  const IMG = new Set(["png","gif","jpg","jpeg","webp","avif","apng","svg","bmp"]);
+  const VID = new Set(["mp4","webm","mov","m4v"]);
+  const AUD = new Set(["mp3","wav","ogg","m4a"]);
+  const extOf   = p => ((p.match(/\.([^./]+)$/) || [])[1] || "").toLowerCase();
+  const norm    = s => s.trim().toLowerCase().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const stripExt = p => p.replace(/\.[^./]+$/, "");
+
+  let all = [], byPath = new Map(), byName = new Map(), byFolder = new Map(), lastSig = null;
+  const add = (map, key, val) => { if (!map.has(key)) map.set(key, new Set()); map.get(key).add(val); };
+
+  function buildIndex(list) {
+    const sig = list.join("|");
+    if (sig === lastSig) return;
+    lastSig = sig;
+    all = list.filter(p => { const e = extOf(p); return IMG.has(e) || VID.has(e) || AUD.has(e); });
+    byPath = new Map(); byName = new Map(); byFolder = new Map();
+    for (const p of all) {
+      const n = norm(p), parts = n.split("/");
+      add(byPath, n, p);                              // "memes/cat.gif"
+      add(byPath, stripExt(n), p);                    // "memes/cat"
+      add(byName, stripExt(parts[parts.length - 1]), p); // "cat"
+      for (let i = 1; i < parts.length; i++) {
+        add(byFolder, parts.slice(0, i).join("/"), p); // "memes", "memes/dogs"
+        add(byFolder, parts[i - 1], p);                // "dogs" (folder name alone)
+      }
+    }
+    log(`Loaded ${all.length} media file(s)`);
+  }
+
+  // Exact path → file name → folder (random file inside it, including subfolders)
+  function resolve(query) {
+    const q = norm(query);
+    if (!q) return C.randomWhenEmpty && all.length ? pick(all) : null;
+    for (const map of [byPath, byName, byFolder]) {
+      if (map.has(q)) return pick([...map.get(q)]);
+    }
+    return null;
+  }
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  // Browsers can't list folders, so the list comes from media-list.js (made by the .bat).
+  // Re-injecting the <script> picks up new files without refreshing OBS.
+  function loadList() {
+    const s = document.createElement("script");
+    s.src = "media-list.js?t=" + Date.now();
+    s.onload  = () => { buildIndex(window.MEDIA_FILES || []); s.remove(); };
+    s.onerror = () => { log("media-list.js not found - run update-media-list.bat"); s.remove(); };
+    document.head.appendChild(s);
+  }
+  loadList();
+  if (C.refreshListEvery > 0) setInterval(loadList, C.refreshListEvery);
+
+  // ---------- display queue ----------
+  const stage = document.getElementById("stage");
+  const queue = [];
+  let active = 0;
+
+  function enqueue(path) {
+    if (queue.length >= C.maxQueue) return log("Queue full, dropped", path);
+    queue.push(path);
+    pump();
+  }
+  function pump() { while (active < C.maxOnScreen && queue.length) display(queue.shift()); }
+
+  function display(path) {
+    active++;
+    const src = "media/" + path.split("/").map(encodeURIComponent).join("/");
+    const e = extOf(path);
+    let el, timer, done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (el.pause) el.pause();
+      el.classList.replace("in", "out");
+      setTimeout(() => { el.remove(); active--; pump(); }, 350);
+    };
+
+    if (VID.has(e) || AUD.has(e)) {
+      el = document.createElement(VID.has(e) ? "video" : "audio");
+      el.src = src;
+      el.volume = Math.max(0, Math.min(1, C.volume));
+      el.playsInline = true;
+      el.onended = finish;
+      el.onerror = () => { log("Can't play", path); finish(); };
+      // Normal browsers block autoplay with sound; OBS doesn't. Fall back to muted.
+      el.play().catch(() => { el.muted = true; el.play().catch(finish); });
+      if (AUD.has(e)) el.style.display = "none";
+      timer = setTimeout(finish, C.maxVideoDuration);
+    } else {
+      el = document.createElement("img");
+      el.src = src;
+      el.onerror = () => { log("Can't load", path); finish(); };
+      timer = setTimeout(finish, C.duration);
+    }
+
+    el.className = "item in";
+    if (C.position === "random") {
+      el.style.left = (20 + Math.random() * 60) + "%";
+      el.style.top  = (20 + Math.random() * 60) + "%";
+    }
+    stage.appendChild(el);
+    log("Showing", path);
+  }
+
+  // ---------- permissions & cooldowns ----------
+  function canUse(user) {
+    // Everyone in chat may use it; userCooldown in config.js limits spam.
+    // To restrict, use: user.login, isBroadcaster, isMod, isVip, isSub, badges (array).
+    return true;
+  }
+
+  let lastGlobal = 0;
+  const lastByUser = new Map();
+  function passesCooldown(user) {
+    if (C.modsBypassCooldown && (user.isMod || user.isBroadcaster)) return true;
+    const now = Date.now();
+    if (now - lastGlobal < C.globalCooldown) return false;
+    if (now - (lastByUser.get(user.login) || 0) < C.userCooldown) return false;
+    lastGlobal = now;
+    lastByUser.set(user.login, now);
+    return true;
+  }
+
+  // ---------- Twitch chat (anonymous, read-only) ----------
+  function parse(line) {
+    const tags = {};
+    let rest = line;
+    if (rest[0] === "@") {
+      const sp = rest.indexOf(" ");
+      for (const kv of rest.slice(1, sp).split(";")) {
+        const i = kv.indexOf("=");
+        tags[kv.slice(0, i)] = kv.slice(i + 1);
+      }
+      rest = rest.slice(sp + 1);
+    }
+    const m = rest.match(/^:([^!]+)!\S+ PRIVMSG #\S+ :(.*)$/);
+    if (!m) return null;
+    const badges = (tags.badges || "").split(",").filter(Boolean).map(b => b.split("/")[0]);
+    const isBroadcaster = badges.includes("broadcaster");
+    return {
+      text: m[2],
+      user: {
+        login: m[1],
+        displayName: tags["display-name"] || m[1],
+        isBroadcaster,
+        isMod: tags.mod === "1" || isBroadcaster,
+        isVip: tags.vip === "1" || badges.includes("vip"),
+        isSub: tags.subscriber === "1" || badges.includes("subscriber") || badges.includes("founder"),
+        badges,
+      },
+    };
+  }
+
+  function handle({ text, user }) {
+    if (text.startsWith("\u0001")) return;            // /me actions
+    const [cmd, ...args] = text.trim().split(/\s+/);
+    if (cmd.toLowerCase() !== C.command.toLowerCase()) return;
+    if (!canUse(user)) return log(user.login, "not allowed");
+    const path = resolve(args.join(" "));
+    if (!path) return log("No match for", JSON.stringify(args.join(" ")));
+    if (!passesCooldown(user)) return log(user.login, "on cooldown");
+    enqueue(path);
+  }
+
+  let backoff = 1000;
+  function connect() {
+    const chan = String(C.channel || "").toLowerCase().replace(/^#/, "").trim();
+    if (!chan || chan === "yourchannel") return log("Set your channel in config.js");
+    const ws = new WebSocket("wss://irc-ws.chat.twitch.tv:443");
+    ws.onopen = () => {
+      backoff = 1000;
+      ws.send("CAP REQ :twitch.tv/tags");
+      ws.send("PASS SCHMOOPIIE");
+      ws.send("NICK justinfan" + Math.floor(10000 + Math.random() * 80000));
+      ws.send("JOIN #" + chan);
+    };
+    ws.onmessage = ev => {
+      for (const line of ev.data.split("\r\n")) {
+        if (!line) continue;
+        if (line.startsWith("PING")) { ws.send("PONG" + line.slice(4)); continue; }
+        if (/ JOIN #/.test(line)) { log("Connected to #" + chan); continue; }
+        const msg = parse(line);
+        if (msg) handle(msg);
+      }
+    };
+    ws.onclose = () => {
+      log(`Disconnected, retrying in ${backoff / 1000}s`);
+      setTimeout(connect, backoff);
+      backoff = Math.min(backoff * 2, 30000);
+    };
+  }
+  connect();
+
+  // For testing from the browser console: showEmote("cat")
+  window.showEmote = q => { const p = resolve(q || ""); p ? enqueue(p) : log("No match for", q); };
+})();
+</script>
+</body>
+</html>
