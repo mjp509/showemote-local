@@ -10,7 +10,7 @@ No web server, no .exe, no accounts — just files. The only network connection 
 
 1. Put your files in `media/` — subfolders (and subfolders of subfolders) are fine.
 2. Double-click `update-media-list.bat` (or leave `watch-media-folder.bat` running so new files are picked up automatically).
-3. Open `config.js` and set `channel` to your Twitch channel name.
+3. Double-click `edit-settings.bat` (or right-click `config.js` → **Edit**) and set `channel` to your Twitch channel name. Don't double-click `config.js` itself: Windows tries to *run* `.js` files instead of opening them.
 4. In OBS: add a **Browser** source → tick **Local file** → pick `overlay.html`. Size it to your canvas (e.g. 1920×1080).
 
 ## Chat usage

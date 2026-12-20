@@ -21,10 +21,13 @@ do {
 
     $json = ConvertTo-Json -InputObject $files -Compress
     if ($files.Count -eq 0) { $json = '[]' }
-    $text = "window.MEDIA_FILES = $json;"
+    # Guarded so double-clicking this file in Windows does nothing instead of erroring.
+    $text = "if (typeof window !== 'undefined') window.MEDIA_FILES = $json;"
 
     if ($text -ne $last) {
-        Set-Content -LiteralPath $out -Value $text -Encoding UTF8
+        # UTF-8 without a BOM: the overlay reads it fine, and Windows Script Host
+        # (what runs .js files on double-click) chokes on a BOM.
+        [IO.File]::WriteAllText($out, $text, (New-Object Text.UTF8Encoding $false))
         $last = $text
         Write-Host ("[{0}] media-list.js updated: {1} file(s)" -f (Get-Date -Format T), $files.Count)
     }
