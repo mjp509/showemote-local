@@ -139,29 +139,40 @@
       setTimeout(() => { el.remove(); active--; pump(); }, 350);
     };
 
+    // Shown once its size is known, so "random" can keep it fully on screen.
+    const reveal = () => {
+      if (done) return;
+      if (C.position === "random") {
+        const w = el.offsetWidth, h = el.offsetHeight;
+        el.style.left = (w / 2 + Math.random() * Math.max(0, innerWidth - w)) + "px";
+        el.style.top  = (h / 2 + Math.random() * Math.max(0, innerHeight - h)) + "px";
+      }
+      el.style.visibility = "";
+      el.classList.add("in");
+    };
+
     if (VID.has(e) || AUD.has(e)) {
       el = document.createElement(VID.has(e) ? "video" : "audio");
-      el.src = src;
       el.volume = Math.max(0, Math.min(1, C.volume));
       el.playsInline = true;
       el.onended = finish;
       el.onerror = () => { log("Can't play", path); finish(); };
+      el.onloadedmetadata = reveal;
+      el.src = src;
       // Normal browsers block autoplay with sound; OBS doesn't. Fall back to muted.
       el.play().catch(() => { el.muted = true; el.play().catch(finish); });
       if (AUD.has(e)) el.style.display = "none";
       timer = setTimeout(finish, C.maxVideoDuration);
     } else {
       el = document.createElement("img");
-      el.src = src;
+      el.onload = reveal;
       el.onerror = () => { log("Can't load", path); finish(); };
+      el.src = src;
       timer = setTimeout(finish, C.duration);
     }
 
-    el.className = "item in";
-    if (C.position === "random") {
-      el.style.left = (20 + Math.random() * 60) + "%";
-      el.style.top  = (20 + Math.random() * 60) + "%";
-    }
+    el.className = "item";
+    el.style.visibility = "hidden";
     stage.appendChild(el);
     log("Showing", path);
   }

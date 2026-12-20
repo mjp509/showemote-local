@@ -16,7 +16,7 @@ var SETTINGS = {
   maxVideoDuration: 30000,    // videos/audio stop after this even if longer (ms)
   volume: 0.5,                // 0.0 - 1.0 for videos and audio
 
-  position: "center",         // "center" or "random"
+  position: "random",         // "center" or "random"
   maxWidth: "60vw",           // largest size an image/video may be
   maxHeight: "60vh",
 
