@@ -21,6 +21,7 @@ No web server, no .exe, no accounts — just files. The only network connection 
 | `!show memes/cat` | exact path (use when two files share a name) |
 | `!show memes` | random file from the `memes` folder and its subfolders |
 | `!show` | random file from everything (toggle with `randomWhenEmpty`) |
+| `!cats` | random file from the `cats` folder: make your own under `folderCommands` in `config.js` |
 
 Supported: png, gif, jpg, jpeg, webp, avif, apng, svg, bmp, mp4, webm, mov, m4v, mp3, wav, ogg, m4a.
 

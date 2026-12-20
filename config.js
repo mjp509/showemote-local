@@ -5,6 +5,13 @@ var SETTINGS = {
   channel: "yourchannel",     // your Twitch channel name (lowercase)
   command: "!show",           // chat command
 
+  // Extra commands that each show a random file from one folder inside "media".
+  // Add as many as you like: "!command": "folder name" (subfolders: "memes/dogs").
+  folderCommands: {
+    "!cats": "cats",
+    "!memes": "memes"
+  },
+
   duration: 5000,             // how long images stay on screen (ms)
   maxVideoDuration: 30000,    // videos/audio stop after this even if longer (ms)
   volume: 0.5,                // 0.0 - 1.0 for videos and audio

@@ -33,7 +33,7 @@
 (() => {
   // ---------- settings ----------
   const DEFAULTS = {
-    channel: "", command: "!show", duration: 5000, maxVideoDuration: 30000, volume: 0.5,
+    channel: "", command: "!show", folderCommands: {}, duration: 5000, maxVideoDuration: 30000, volume: 0.5,
     position: "center", maxWidth: "60vw", maxHeight: "60vh", maxOnScreen: 1, maxQueue: 10,
     globalCooldown: 0, userCooldown: 10000, modsBypassCooldown: true,
     randomWhenEmpty: true, refreshListEvery: 10000, debug: false,
@@ -43,8 +43,12 @@
   for (const [k, v] of new URLSearchParams(location.search)) {
     if (!(k in DEFAULTS)) continue;
     const t = typeof DEFAULTS[k];
+    if (t === "object") continue;
     C[k] = t === "number" ? Number(v) : t === "boolean" ? (v === "1" || v === "true") : v;
   }
+  // "!cats" -> "cats" (lowercased, so chat case doesn't matter)
+  const folderCmds = new Map(Object.entries(C.folderCommands || {})
+    .map(([cmd, folder]) => [cmd.trim().toLowerCase(), String(folder).trim().toLowerCase().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "")]));
   document.documentElement.style.setProperty("--max-w", C.maxWidth);
   document.documentElement.style.setProperty("--max-h", C.maxHeight);
 
@@ -214,10 +218,18 @@
   function handle({ text, user }) {
     if (text.startsWith("\u0001")) return;            // /me actions
     const [cmd, ...args] = text.trim().split(/\s+/);
-    if (cmd.toLowerCase() !== C.command.toLowerCase()) return;
-    if (!canUse(user)) return log(user.login, "not allowed");
-    const path = resolve(args.join(" "));
-    if (!path) return log("No match for", JSON.stringify(args.join(" ")));
+    const c = cmd.toLowerCase();
+    let path;
+    if (c === C.command.toLowerCase()) {
+      if (!canUse(user)) return log(user.login, "not allowed");
+      path = resolve(args.join(" "));
+      if (!path) return log("No match for", JSON.stringify(args.join(" ")));
+    } else if (folderCmds.has(c)) {
+      if (!canUse(user)) return log(user.login, "not allowed");
+      const files = byFolder.get(folderCmds.get(c));
+      if (!files) return log(cmd, "- folder not found:", folderCmds.get(c));
+      path = pick([...files]);
+    } else return;
     if (!passesCooldown(user)) return log(user.login, "on cooldown");
     enqueue(path);
   }
