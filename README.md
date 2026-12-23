@@ -5,6 +5,8 @@
 <img src="https://img.shields.io/github/forks/mjp509/showemote-local?style=for-the-badge&label=forks&color=f47ee4&labelColor=1d181d&logo=github" alt="forks">
 <img src="https://img.shields.io/github/last-commit/mjp509/showemote-local?style=for-the-badge&label=last%20commit&color=f47ee4&labelColor=1d181d" alt="last commit">
 <img src="https://img.shields.io/github/languages/code-size/mjp509/showemote-local?style=for-the-badge&label=code%20size&color=f47ee4&labelColor=1d181d" alt="code size">
+<img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmjp509%2Fmjp509%2Fmain%2Fprofile%2Fbadges%2Fshowemote-local-views.json&style=for-the-badge&cacheSeconds=3600" alt="views">
+<img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmjp509%2Fmjp509%2Fmain%2Fprofile%2Fbadges%2Fshowemote-local-clones.json&style=for-the-badge&cacheSeconds=3600" alt="clones">
 </p>
 <p>
 <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
