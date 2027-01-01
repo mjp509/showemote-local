@@ -50,3 +50,5 @@ To restrict who can use the command, edit `canUse(user)` in `overlay.html`.
 ## Credits
 
 Inspired by Stinky's [showemote-overlay](https://github.com/EwYouStinky/showemote-overlay) ([@EwYouStinky](https://github.com/EwYouStinky)). This version swaps online emotes for your own local files and folders.
+
+Made by [itsmotch](https://twitch.tv/itsmotch). More stream tools at [itsmotch.com](https://itsmotch.com).
